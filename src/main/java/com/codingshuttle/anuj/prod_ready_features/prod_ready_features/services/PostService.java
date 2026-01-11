@@ -10,4 +10,6 @@ public interface PostService {
     PostDTO createNewPost(PostDTO inputPost);
 
     PostDTO getPostById(Long postId);
+
+    PostDTO updatePost(com.codingshuttle.anuj.prod_ready_features.prod_ready_features.dto.PostDTO inputPost, java.lang.Long postId);
 }
