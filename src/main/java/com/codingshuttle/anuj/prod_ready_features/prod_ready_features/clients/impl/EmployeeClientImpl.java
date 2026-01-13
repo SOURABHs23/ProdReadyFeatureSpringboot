@@ -5,6 +5,8 @@ import com.codingshuttle.anuj.prod_ready_features.prod_ready_features.clients.Em
 import com.codingshuttle.anuj.prod_ready_features.prod_ready_features.dto.EmployeeDTO;
 import com.codingshuttle.anuj.prod_ready_features.prod_ready_features.exceptions.ResourceNotFoundException;
 import lombok.RequiredArgsConstructor;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ResponseEntity;
@@ -19,52 +21,72 @@ import java.util.List;
 public class EmployeeClientImpl implements EmployeeClient {
 
     private final RestClient restClient;
+    Logger log = LoggerFactory.getLogger(EmployeeClientImpl.class);
 
-    @Override
     public List<EmployeeDTO> getAllEmployees() {
+        log.trace("Trying to retrieve all employees in getAllEmployees");
         try {
-            ApiResponse<List<EmployeeDTO>> employees = restClient.get()
+            log.info("Attempting to call the restClient Method in getAllEmployees");
+            ApiResponse<List<EmployeeDTO>> employeeDTOList = restClient.get()
                     .uri("employees")
                     .retrieve()
-                    .body(new ParameterizedTypeReference<>(){});
-            return  employees.getData();
+                    .onStatus(HttpStatusCode::is4xxClientError, (req, res) -> {
+                        log.error(new String(res.getBody().readAllBytes()));
+                        throw new ResourceNotFoundException("could not create the employee");
+                    })
+                    .body(new ParameterizedTypeReference<>() {
+                    });
+            log.debug("Successfully retrieved the employees in getAllEmployees");
+            log.trace("Retrieved employees list in getAllEmployees : {}, {}, {}", employeeDTOList.getData(), "Hello", 5);
+            return employeeDTOList.getData();
         } catch (Exception e) {
+            log.error("Exception occurred in getAllEmployees", e);
             throw new RuntimeException(e);
         }
-
     }
 
     @Override
-    public EmployeeDTO getEmployeeById(Long id) {
-
+    public EmployeeDTO getEmployeeById(Long employeeId) {
+        log.trace("Trying to get Employee By Id in getEmployeeById with id: {}", employeeId);
         try {
-            ApiResponse<EmployeeDTO> employees = restClient.get()
-                    .uri("employees/{employeeId}", id)
+            ApiResponse<EmployeeDTO> employeeResponse = restClient.get()
+                    .uri("employees/{employeeId}", employeeId)
                     .retrieve()
-                    .body(new ParameterizedTypeReference<>(){});
-            return  employees.getData();
+                    .onStatus(HttpStatusCode::is4xxClientError, (req, res) -> {
+                        log.error(new String(res.getBody().readAllBytes()));
+                        throw new ResourceNotFoundException("could not create the employee");
+                    })
+                    .body(new ParameterizedTypeReference<>() {
+                    });
+            return employeeResponse.getData();
         } catch (Exception e) {
+            log.error("Exception occurred in getAllEmployees", e);
             throw new RuntimeException(e);
         }
     }
 
     @Override
     public EmployeeDTO createEmployee(EmployeeDTO employeeDTO) {
-
+        log.trace("Trying to create Employee with information {}", employeeDTO);
         try {
-            ResponseEntity<ApiResponse<EmployeeDTO>> employees = restClient.post()
+            ResponseEntity<ApiResponse<EmployeeDTO>> employeeDTOApiResponse = restClient.post()
                     .uri("employees")
                     .body(employeeDTO)
                     .retrieve()
-                    .onStatus(HttpStatusCode::is4xxClientError,(req,res)->{
-                        System.out.println(new String(res.getBody().readAllBytes()));
-                        throw new ResourceNotFoundException("could not able to create employee");
+                    .onStatus(HttpStatusCode::is4xxClientError, (req, res) -> {
+                        log.debug("4xxClient error occurred during createNewEmployee");
+                        log.error(new String(res.getBody().readAllBytes()));
+                        throw new ResourceNotFoundException("could not create the employee");
                     })
                     .toEntity(new ParameterizedTypeReference<>() {
                     });
-            return  employees.getBody().getData();
-        } catch (Exception e) {
+            log.trace("Successfully created a new employee : {}", employeeDTOApiResponse.getBody());
+            return employeeDTOApiResponse.getBody().getData();
+        }
+        catch (Exception e) {
+            log.error("Exception occurred in createNewEmployee", e);
             throw new RuntimeException(e);
         }
     }
+
 }
